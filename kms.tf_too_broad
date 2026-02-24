@@ -1,0 +1,44 @@
+resource "aws_kms_key" "bootstrap" {
+  description             = "${local.name_prefix}-kms"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+
+  policy = data.aws_iam_policy_document.kms_policy.json
+}
+
+data "aws_iam_policy_document" "kms_policy" {
+  # 1. Allow IAM users in the account to manage the key
+  statement {
+    sid = "EnableRoot"
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${local.account_id}:root"]
+    }
+    actions   = ["kms:*"]
+    resources = ["*"]
+  }
+
+  # 2. Allow CloudWatch Logs to encrypt/decrypt using this key
+  statement {
+    sid = "AllowCloudWatchLogs"
+    principals {
+      type        = "Service"
+      identifiers = ["logs.${var.region}.amazonaws.com"]
+    }
+    actions = [
+      "kms:Encrypt*",
+      "kms:Decrypt*",
+      "kms:ReEncrypt*",
+      "kms:GenerateDataKey*",
+      "kms:Describe*"
+    ]
+    resources = ["*"]
+
+    # Restrict usage to logs in this specific account for security
+    condition {
+      test     = "ArnLike"
+      variable = "kms:EncryptionContext:aws:logs:arn"
+      values   = ["arn:aws:logs:${var.region}:${local.account_id}:log-group:*"]
+    }
+  }
+}
