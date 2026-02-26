@@ -4,9 +4,31 @@ resource "aws_kms_key" "bootstrap" {
   deletion_window_in_days = 30
 
   policy = data.aws_iam_policy_document.kms_policy.json
+
+  depends_on = [aws_iam_role.replication]
 }
 
 data "aws_iam_policy_document" "kms_policy" {
+  # 0. Allow S3 Replication Role
+  statement {
+    sid = "AllowS3ReplicationRoleDecrypt"
+
+    principals {
+      type        = "AWS"
+      identifiers = [aws_iam_role.replication.arn]
+    }
+
+    actions = [
+      "kms:Encrypt",
+      "kms:Decrypt",
+      "kms:ReEncrypt*",
+      "kms:DescribeKey",
+      "kms:GenerateDataKey"
+    ]
+
+    resources = ["*"]
+  }
+
   # 1. Allow IAM users in the account to manage the key
   statement {
     sid = "AllowRootAdmin"
